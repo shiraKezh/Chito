@@ -1,35 +1,45 @@
 name: Build BrickVision
 
 on:
-  workflow_dispatch:
-  push:
-    branches: [main]
+workflow_dispatch:
+push:
+branches: [main]
 
 jobs:
-  build:
-    runs-on: windows-latest
+build:
+runs-on: windows-latest
 
-    steps:
-      - uses: actions/checkout@v4
+steps:
+  - uses: actions/checkout@v4
 
-      - uses: ilammy/msvc-dev-cmd@v1
+  - uses: ilammy/msvc-dev-cmd@v1
 
-      - name: Extract and Build
-        shell: pwsh
-        run: |
-          if (!(Test-Path "BrickVision_ESP_Starter/main.cpp")) {
-            Expand-Archive -Path "BrickVision_Menu_Update.zip" -DestinationPath "." -Force
-          }
+  - name: Find and build
+    shell: pwsh
+    run: |
+      $zip = Get-ChildItem -Path . -Filter "*.zip" -Recurse | Select-Object -First 1
 
-          if (!(Test-Path "BrickVision_ESP_Starter/main.cpp")) {
-            throw "main.cpp not found"
-          }
+      if ($zip) {
+        Expand-Archive -Path $zip.FullName -DestinationPath "extracted" -Force
+      }
 
-          cd BrickVision_ESP_Starter
+      $source = Get-ChildItem -Path . -Filter "main.cpp" -Recurse | Select-Object -First 1
 
-          cl /nologo /EHsc /std:c++17 /O2 main.cpp /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib dwmapi.lib /OUT:BrickVision.exe
+      if (!$source) {
+        throw "main.cpp not found"
+      }
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: BrickVision
-          path: BrickVision_ESP_Starter/BrickVision.exe
+      $folder = $source.DirectoryName
+      cd $folder
+
+      cl /nologo /EHsc /std:c++17 /O2 main.cpp /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib dwmapi.lib /OUT:BrickVision.exe
+
+      if (!(Test-Path "BrickVision.exe")) {
+        throw "EXE was not created"
+      }
+
+  - uses: actions/upload-artifact@v4
+    with:
+      name: BrickVision
+      path: '**/BrickVision.exe'
+      if-no-files-found: error
